@@ -1,0 +1,101 @@
+﻿namespace DockWarden.App;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main(string[] args)
+    {
+        // Elevated helper: compaction only. Started by ElevatedCompact with a UAC prompt; no UI, no tray, no mutex.
+        if (args is ["--shrink-helper", var vhdx, var resultFile])
+        {
+            var log = new DockWarden.Core.Logging.AppLog(DockWarden.Core.AppPaths.LogDir);
+            log.Info("shrink-helper", $"Elevated compaction of {vhdx} started");
+            var helper = new DockWarden.Core.Ops.ShrinkHelper(new DockWarden.Core.Process.ProcessRunner(), Path.GetTempPath());
+            var result = helper.CompactAsync(vhdx).GetAwaiter().GetResult();
+            log.Info("shrink-helper", $"Elevated compaction finished: success={result.Success} via {result.Method}");
+            File.WriteAllText(resultFile, result.ToJson());
+            Environment.Exit(result.Success ? 0 : 1);
+        }
+
+        // Diagnostic: `DockWarden.exe --snapshot out.png` runs one read-only scan, renders the dashboard to a PNG, exits.
+        if (args is ["--snapshot", var png, ..])
+        {
+            ApplicationConfiguration.Initialize();
+            using var ctx = new TrayContext(startTimers: false);
+            var form = new DashboardForm(ctx) { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000) };
+            form.Shown += async (_, _) =>
+            {
+                await ctx.RefreshAsync();
+                // One PNG per tab: out.png -> out-0.png … out-3.png
+                for (var tab = 0; tab < 4; tab++)
+                {
+                    form.SelectTab(tab);
+                    await Task.Delay(300);
+                    using var bmp = new Bitmap(form.Width, form.Height);
+                    form.DrawToBitmap(bmp, new Rectangle(Point.Empty, form.Size));
+                    bmp.Save(Path.ChangeExtension(png, null) + $"-{tab}.png", System.Drawing.Imaging.ImageFormat.Png);
+                }
+
+                // Cleanup window after a dry-run preview (read-only), and the volumes window.
+                var cleanup = new CleanupForm(ctx) { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000) };
+                cleanup.Show();
+                await cleanup.PreviewAsync();
+                await Task.Delay(300);
+                Save(cleanup, Path.ChangeExtension(png, null) + "-cleanup.png");
+                cleanup.Close();
+
+                var volumes = new VolumesForm(ctx, autoLoad: false) { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000) };
+                volumes.Show();
+                await volumes.LoadAsync();
+                await Task.Delay(300);
+                Save(volumes, Path.ChangeExtension(png, null) + "-volumes.png");
+                volumes.Close();
+
+                // Stage 3 windows: preflight/description only. Nothing is stopped, renamed or written.
+                Form[] readOnly = [new ShrinkForm(ctx), new RepairForm(ctx), new WslConfigForm(ctx), new PolicyForm(ctx)];
+                string[] names = ["shrink", "repair", "wslconfig", "policy"];
+                for (var i = 0; i < readOnly.Length; i++)
+                {
+                    var f = readOnly[i];
+                    f.ShowInTaskbar = false;
+                    f.StartPosition = FormStartPosition.Manual;
+                    f.Location = new Point(-4000, -4000);
+                    f.Show();
+                    if (f is ShrinkForm sf) await sf.CheckAsync();
+                    await Task.Delay(800);
+                    Save(f, Path.ChangeExtension(png, null) + $"-{names[i]}.png");
+                    f.Close();
+                }
+                Application.Exit();
+            };
+            Application.Run(form);
+            return;
+        }
+
+        RunTray();
+    }
+
+    private static void Save(Form f, string path)
+    {
+        using var bmp = new Bitmap(f.Width, f.Height);
+        f.DrawToBitmap(bmp, new Rectangle(Point.Empty, f.Size));
+        bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+    }
+
+    private static void RunTray()
+    {
+        using var mutex = new Mutex(initiallyOwned: true, @"Local\DockWarden.SingleInstance", out var isFirst);
+        if (!isFirst)
+        {
+            MessageBox.Show("DockWarden is already running in the system tray.", "DockWarden",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        ApplicationConfiguration.Initialize();
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        using var context = new TrayContext();
+        Application.ThreadException += (_, e) => context.ReportCrash(e.Exception);
+        Application.Run(context);
+    }
+}

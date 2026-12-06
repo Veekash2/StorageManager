@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DockWarden.App/DockWarden.App.csproj" />
+    <Project Path="src/DockWarden.Core/DockWarden.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DockWarden.Tests/DockWarden.Tests.csproj" />
+  </Folder>
+</Solution>
