@@ -112,4 +112,7 @@ public sealed class ScanResult
     public long CloudOnlyFiles { get; init; }
     public long CloudOnlyBytes { get; init; }
     public bool Cancelled { get; init; }
+
+    /// <summary>True when built from the NTFS file table (fast scan) rather than by listing folders.</summary>
+    public bool FromFileTable { get; init; }
 }

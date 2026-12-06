@@ -18,6 +18,7 @@ internal sealed class StorageForm : Form
         BackColor = Neon.Surface, ForeColor = Neon.Text, Margin = new Padding(0, 9, 8, 0),
     };
     private readonly NeonButton _scan = new() { Text = "Scan", Width = 110 };
+    private readonly NeonButton _fast = new() { Text = "Fast scan (admin)", Width = 200, Accent = Neon.Amber };
     private readonly NeonButton _folder = new() { Text = "Scan folder…", Width = 160 };
     private readonly NeonButton _stop = new() { Text = "Stop", Width = 100, Accent = Neon.Orange, Enabled = false };
     private readonly TextBox _search = new()
@@ -62,7 +63,7 @@ internal sealed class StorageForm : Form
 
         var root = new GridPanel { Dock = DockStyle.Fill, Padding = new Padding(16, 10, 16, 8) };
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 48, BackColor = Color.Transparent, WrapContents = false };
-        bar.Controls.AddRange([_drives, _scan, _folder, _stop, _search, _find]);
+        bar.Controls.AddRange([_drives, _scan, _fast, _folder, _stop, _search, _find]);
 
         _summary.Dock = DockStyle.Top;
         _summary.Height = 34;
@@ -137,6 +138,11 @@ internal sealed class StorageForm : Form
         };
 
         _scan.Click += async (_, _) => { if (_drives.SelectedItem is DriveItem d) await ScanAsync(d.Path); };
+        _fast.Click += async (_, _) => { if (_drives.SelectedItem is DriveItem d) await ScanAsync(d.Path, fast: true); };
+        _drives.SelectedIndexChanged += (_, _) => UpdateFastButton();
+        var tip = new ToolTip();
+        tip.SetToolTip(_fast, "Reads the drive's NTFS file table directly, like WizTree: a few seconds for a whole drive." + Environment.NewLine +
+                              "Needs admin rights (one Windows prompt). Read-only. Hard-linked files count once.");
         _folder.Click += async (_, _) =>
         {
             using var dlg = new FolderBrowserDialog { Description = "Folder to scan", UseDescriptionForTitle = true };
@@ -255,34 +261,43 @@ internal sealed class StorageForm : Form
 
     // ---------------- Scanning ----------------
 
-    private async Task ScanAsync(string path)
+    private void UpdateFastButton()
+    {
+        _fast.Enabled = _cts is null && _drives.SelectedItem is DriveItem d && FastScan.Supports(d.Path);
+        _fast.Invalidate();
+    }
+
+    private async Task ScanAsync(string path, bool fast = false)
     {
         if (_cts is not null) return;
         _cts = new CancellationTokenSource();
         _progress = new ScanProgress();
         SetScanning(true);
         ReleaseMemory();
-        _summary.Text = $"Scanning {path}…";
-        _progressTimer.Start();
+        _summary.Text = fast
+            ? (FastScan.IsElevated ? $"Reading the file table of {path}…" : $"Fast scan of {path}: approve the Windows admin prompt to continue…")
+            : $"Scanning {path}…";
+        if (!fast) _progressTimer.Start();
         var token = _cts.Token;
         var progress = _progress;
         try
         {
-            var (result, hogs) = await Task.Run(() =>
-            {
-                var r = new StorageScanner(new Win32DirectoryReader()).Scan(path, progress, token);
-                return (r, HogDetector.Find(r, HogContext.Current()));
-            });
+            var result = fast
+                ? await FastScan.ScanAsync(path, token)
+                : await Task.Run(() => new StorageScanner(new Win32DirectoryReader()).Scan(path, progress, token));
+            var hogs = await Task.Run(() => HogDetector.Find(result, HogContext.Current()));
             if (IsDisposed) return;
             _result = result;
             Show(result, hogs);
-            _ctx.Log.Info("storage", $"Scanned {result.Root.FullPath}: {ByteSize.Format(result.Root.Size)} in {result.Root.FileCount:N0} files, " +
+            _ctx.Log.Info("storage", $"{(fast ? "Fast-scanned" : "Scanned")} {result.Root.FullPath}: {ByteSize.Format(result.Root.Size)} in {result.Root.FileCount:N0} files, " +
                                      $"{result.Root.DirCount:N0} folders, {result.Duration.TotalSeconds:0.0}s, {result.Errors} unreadable" +
                                      (result.Cancelled ? " (stopped early)" : ""));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (FastScan.Declined ex) { _summary.Text = ex.Message; }
+        catch (OperationCanceledException) { _summary.Text = "Scan stopped."; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidDataException)
         {
-            _summary.Text = "Scan failed: " + ex.Message;
+            _summary.Text = "Scan failed: " + ex.Message + (fast ? "  (The normal Scan still works.)" : "");
             _ctx.Log.Problem("storage", "Storage scan failed", ex.Message);
         }
         finally
@@ -302,9 +317,10 @@ internal sealed class StorageForm : Form
     private void SetScanning(bool on)
     {
         _scan.Enabled = _folder.Enabled = _find.Enabled = !on;
+        _fast.Enabled = !on && _drives.SelectedItem is DriveItem d && FastScan.Supports(d.Path);
         _stop.Enabled = on;
         UseWaitCursor = on;
-        foreach (Control c in new Control[] { _scan, _folder, _find, _stop }) c.Invalidate();
+        foreach (Control c in new Control[] { _scan, _fast, _folder, _find, _stop }) c.Invalidate();
     }
 
     private void ShowProgress()
@@ -327,10 +343,16 @@ internal sealed class StorageForm : Form
         catch (ArgumentException) { }
         catch (IOException) { }
         if (r.Cancelled) text = "STOPPED EARLY (partial)  ·  " + text;
+        if (r.FromFileTable) text += "  ·  fast scan";
         _summary.Text = text;
 
         var notes = new List<string>();
-        if (r.Errors > 0) notes.Add($"{r.Errors:N0} folders couldn't be read (system/other users' folders; their contents aren't counted)");
+        if (r.FromFileTable)
+        {
+            notes.Add("Fast scan from the NTFS file table: every folder is included and hard-linked files count once");
+            if (r.Errors > 0) notes.Add($"{r.Errors:N0} damaged file-table records skipped");
+        }
+        else if (r.Errors > 0) notes.Add($"{r.Errors:N0} folders couldn't be read (system/other users' folders; their contents aren't counted)");
         if (r.CloudOnlyFiles > 0) notes.Add($"{r.CloudOnlyFiles:N0} online-only OneDrive files ({ByteSize.Format(r.CloudOnlyBytes)}) take no space here and count as 0");
         notes.Add("Sizes are space used on disk. Links are not followed, so nothing is counted twice.");
         _status.Text = string.Join("  ·  ", notes);

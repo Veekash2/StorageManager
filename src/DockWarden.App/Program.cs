@@ -1,4 +1,4 @@
-﻿namespace DockWarden.App;
+namespace DockWarden.App;
 
 internal static class Program
 {
@@ -15,6 +15,34 @@ internal static class Program
             log.Info("shrink-helper", $"Elevated compaction finished: success={result.Success} via {result.Method}");
             File.WriteAllText(resultFile, result.ToJson());
             Environment.Exit(result.Success ? 0 : 1);
+        }
+
+        // Elevated helper for the fast storage scan: reads the NTFS file table (read-only) into a temp file. No UI.
+        if (args is ["--mft-scan", var mftDrive, var mftOut])
+        {
+            Environment.Exit(Storage.FastScan.RunHelper(mftDrive, mftOut));
+        }
+
+        // Diagnostic (run elevated): `DockWarden.exe --mft-inspect <file> out.txt` dumps that file's raw MFT record.
+        if (args is ["--mft-inspect", var inspectFile, var inspectOut])
+        {
+            try
+            {
+                using var fh = File.OpenHandle(inspectFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                var id = Storage.FileId.Get(fh);
+                using var vol = new DockWarden.Core.Storage.Mft.Win32VolumeReader(inspectFile[0]);
+                var (raw, parsed) = new DockWarden.Core.Storage.Mft.MftScanner(vol).Inspect(id & 0xFFFFFFFFFFFF);
+                File.WriteAllLines(inspectOut, [$"record {id & 0xFFFFFFFFFFFF}  length {new FileInfo(inspectFile).Length}", parsed, Convert.ToHexString(raw)]);
+            }
+            catch (Exception ex) { File.WriteAllText(inspectOut, ex.ToString()); }
+            return;
+        }
+
+        // Diagnostic: `DockWarden.exe --mft-compare C:\ out.txt` runs the fast scan (one UAC prompt) and the normal scan, and compares them.
+        if (args is ["--mft-compare", var cmpPath, var cmpOut])
+        {
+            File.WriteAllText(cmpOut, Storage.StorageBench.Compare(cmpPath));
+            return;
         }
 
         // Diagnostic: `DockWarden.exe --scan-bench C:\ out.txt` times a read-only storage scan and writes a summary.
