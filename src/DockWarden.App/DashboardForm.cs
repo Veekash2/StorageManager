@@ -24,6 +24,7 @@ internal sealed class DashboardForm : Form
     private readonly NeonButton _volumes = new() { Text = "Volumes", Width = 100, Accent = Neon.Orange };
     private readonly NeonButton _shrink = new() { Text = "Shrink", Width = 90, Accent = Neon.Orange };
     private readonly NeonButton _repair = new() { Text = "Repair", Width = 90, Accent = Neon.Orange };
+    private readonly NeonButton _storage = new() { Text = "Storage", Width = 100 };
     private readonly NeonButton _settings = new() { Text = "Settings", Width = 100 };
     private readonly NeonButton _logs = new() { Text = "Logs", Width = 76 };
     private readonly TabStripBar _tabs = new() { Dock = DockStyle.Top };
@@ -87,7 +88,7 @@ internal sealed class DashboardForm : Form
             Dock = DockStyle.Right, FlowDirection = FlowDirection.LeftToRight, Width = 740,
             BackColor = Color.Transparent, Padding = new Padding(0, 10, 0, 0),
         };
-        buttons.Controls.AddRange([_refresh, _cleanup, _volumes, _shrink, _repair, _settings, _logs]);
+        buttons.Controls.AddRange([_refresh, _storage, _cleanup, _volumes, _shrink, _repair, _settings, _logs]);
         _shrink.Click += (_, _) => _ctx.ShowShrink();
         _repair.Click += (_, _) => _ctx.ShowRepair();
         header.Controls.Add(buttons);
@@ -95,6 +96,7 @@ internal sealed class DashboardForm : Form
         _cleanup.Click += (_, _) => _ctx.ShowCleanup();
         _volumes.Click += (_, _) => _ctx.ShowVolumes();
         _settings.Click += (_, _) => _ctx.ShowSettings();
+        _storage.Click += (_, _) => _ctx.ShowStorage();
         _logs.Click += (_, _) => _ctx.OpenLogs();
 
         // Tiles ----------------------------------------------------------------

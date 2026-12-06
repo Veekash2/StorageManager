@@ -7,6 +7,11 @@ Windows tray app that monitors and controls Docker Desktop (WSL2) storage.
 - **Shrink disk:** `wsl --shutdown`, then `Optimize-VHD` or diskpart compaction. Only this step asks for admin rights. It refuses while containers are running.
 - **Repair Docker:** stops Docker processes, runs `wsl --shutdown`, renames the stale `run` and secrets folders, restarts Docker Desktop and waits for the engine.
 - **Scheduled policy:** off by default, conservative rules, never touches volumes.
+- **Storage explorer:** a WizTree-style view of everything using space on a drive or folder.
+  - **Scan:** read-only and parallel, about 35 s for a full C: with 2 million files, no admin needed.
+  - **Views:** a size tree, a treemap you can zoom into, the 1,000 largest files, totals by file type, search, and "space hogs" with advice (virtual disks, package caches, temp files, `node_modules`, `hiberfil.sys` and similar).
+  - **What isn't counted:** links aren't followed, and online-only OneDrive files count as 0.
+  - **Removing things:** the only action is "Move to Recycle Bin", one item at a time, after you confirm. Windows, Program Files, profile folders, Docker's files and virtual disks are always refused. The memory is released when the window closes.
 - **Also:** a `.wslconfig` editor that backs up first, toast notifications and start at login.
 
 Logs are written to `%LOCALAPPDATA%\DockWarden\logs`.

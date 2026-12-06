@@ -58,6 +58,7 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Open dashboard", null, (_, _) => ShowDashboard());
         menu.Items.Add("Refresh now", null, async (_, _) => await RefreshAsync());
+        menu.Items.Add("Storage explorer (what's using space)…", null, (_, _) => ShowStorage());
         menu.Items.Add("Cleanup (dry run first)…", null, (_, _) => ShowCleanup());
         menu.Items.Add("Volumes…", null, (_, _) => ShowVolumes());
         menu.Items.Add("Shrink disk…", null, (_, _) => ShowShrink());
@@ -113,6 +114,8 @@ internal sealed class TrayContext : ApplicationContext
     private readonly System.Windows.Forms.Timer _policyTimer;
     private bool _policyRunning;
     private PolicyForm? _policyForm;
+    private DockWarden.App.Storage.StorageForm? _storageForm;
+    public void ShowStorage() => ShowSingle(ref _storageForm, () => new DockWarden.App.Storage.StorageForm(this));
 
     public PolicyRunner Policy { get; }
     public StartupRegistration Startup { get; }

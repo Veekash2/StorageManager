@@ -17,6 +17,36 @@ internal static class Program
             Environment.Exit(result.Success ? 0 : 1);
         }
 
+        // Diagnostic: `DockWarden.exe --scan-bench C:\ out.txt` times a read-only storage scan and writes a summary.
+        if (args is ["--scan-bench", var benchPath, var benchOut])
+        {
+            File.WriteAllText(benchOut, Storage.StorageBench.Run(benchPath));
+            return;
+        }
+
+        // Diagnostic: `DockWarden.exe --storage-snapshot C:\some\folder out.png` scans (read-only) and renders the storage explorer.
+        if (args is ["--storage-snapshot", var scanPath, var storagePng])
+        {
+            ApplicationConfiguration.Initialize();
+            using var ctx = new TrayContext(startTimers: false);
+            var form = new Storage.StorageForm(ctx) { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000) };
+            form.Shown += async (_, _) =>
+            {
+                await form.ScanForSnapshotAsync(scanPath);
+                await Task.Delay(500);
+                Save(form, storagePng);
+                form.ShowTabForSnapshot(2);
+                await Task.Delay(300);
+                Save(form, Path.ChangeExtension(storagePng, null) + "-hogs.png");
+                form.ShowTabForSnapshot(1);
+                await Task.Delay(300);
+                Save(form, Path.ChangeExtension(storagePng, null) + "-types.png");
+                Application.Exit();
+            };
+            Application.Run(form);
+            return;
+        }
+
         // Diagnostic: `DockWarden.exe --snapshot out.png` runs one read-only scan, renders the dashboard to a PNG, exits.
         if (args is ["--snapshot", var png, ..])
         {
