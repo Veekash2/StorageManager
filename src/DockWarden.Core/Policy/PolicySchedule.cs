@@ -8,7 +8,7 @@ public static class PolicySchedule
 {
     public static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(30);
 
-    public static DateTimeOffset? NextRun(PolicySettings p, DateTimeOffset now, TimeZoneInfo? zone = null)
+    public static DateTimeOffset? NextRun(ScheduleSettings p, DateTimeOffset now, TimeZoneInfo? zone = null)
     {
         if (!p.Enabled) return null;
         zone ??= TimeZoneInfo.Local;
@@ -24,7 +24,7 @@ public static class PolicySchedule
         return candidate;
     }
 
-    public static bool IsDue(PolicySettings p, DateTimeOffset now, TimeZoneInfo? zone = null)
+    public static bool IsDue(ScheduleSettings p, DateTimeOffset now, TimeZoneInfo? zone = null)
     {
         if (NextRun(p, now, zone) is not { } next || next > now) return false;
         // Don't hammer: one attempt per slot, then at most every RetryDelay.

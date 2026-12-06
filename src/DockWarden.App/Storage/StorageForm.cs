@@ -27,6 +27,7 @@ internal sealed class StorageForm : Form
         PlaceholderText = "Find files or folders", Margin = new Padding(24, 11, 6, 0),
     };
     private readonly NeonButton _find = new() { Text = "Find", Width = 100 };
+    private readonly NeonButton _schedule = new() { Text = "Temp cleanup…", Width = 170, Accent = Neon.Orange };
     private readonly Label _summary = new();
     private readonly Label _status = new();
     private readonly StorageTreeView _tree = new() { Dock = DockStyle.Fill };
@@ -63,7 +64,8 @@ internal sealed class StorageForm : Form
 
         var root = new GridPanel { Dock = DockStyle.Fill, Padding = new Padding(16, 10, 16, 8) };
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 48, BackColor = Color.Transparent, WrapContents = false };
-        bar.Controls.AddRange([_drives, _scan, _fast, _folder, _stop, _search, _find]);
+        bar.Controls.AddRange([_drives, _scan, _fast, _folder, _stop, _search, _find, _schedule]);
+        _schedule.Click += (_, _) => _ctx.ShowTempCleanup();
 
         _summary.Dock = DockStyle.Top;
         _summary.Height = 34;

@@ -45,6 +45,23 @@ internal static class Program
             return;
         }
 
+        // Diagnostic: `DockWarden.exe --temp-snapshot out.png` renders the temp cleanup window after a dry run (deletes nothing).
+        if (args is ["--temp-snapshot", var tempPng])
+        {
+            ApplicationConfiguration.Initialize();
+            using var ctx = new TrayContext(startTimers: false);
+            var form = new Storage.TempCleanupForm(ctx) { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000) };
+            form.Shown += async (_, _) =>
+            {
+                await form.PreviewAsync();
+                await Task.Delay(400);
+                Save(form, tempPng);
+                Application.Exit();
+            };
+            Application.Run(form);
+            return;
+        }
+
         // Diagnostic: `DockWarden.exe --scan-bench C:\ out.txt` times a read-only storage scan and writes a summary.
         if (args is ["--scan-bench", var benchPath, var benchOut])
         {

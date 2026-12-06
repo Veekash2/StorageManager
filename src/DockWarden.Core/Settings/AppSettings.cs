@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using DockWarden.Core.Logging;
 
 namespace DockWarden.Core.Settings;
@@ -38,6 +38,9 @@ public sealed class AppSettings
     public Policy.PolicySettings Policy { get; set; } = new();
 
     public Policy.NotificationSettings Notifications { get; set; } = new();
+
+    /// <summary>Scheduled temp-file cleanup. Off by default.</summary>
+    public Storage.TempCleanupSettings TempCleanup { get; set; } = new();
 
     /// <summary>Also surface error lines from Docker Desktop's own logs in the Problems tab.</summary>
     public bool ScanDockerDesktopLogs { get; set; } = true;

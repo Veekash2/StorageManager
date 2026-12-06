@@ -13,6 +13,12 @@ Windows tray app that monitors and controls Docker Desktop (WSL2) storage.
   - **Views:** a size tree, a treemap you can zoom into, the 1,000 largest files, totals by file type, search, and "space hogs" with advice (virtual disks, package caches, temp files, `node_modules`, `hiberfil.sys` and similar).
   - **What isn't counted:** links aren't followed, and online-only OneDrive files count as 0.
   - **Removing things:** the only action is "Move to Recycle Bin", one item at a time, after you confirm. Windows, Program Files, profile folders, Docker's files and virtual disks are always refused. The memory is released when the window closes.
+- **Scheduled temp cleanup:** off by default, with its own daily time or interval (tray menu "Scheduled temp cleanup…", or "Temp cleanup…" in the storage explorer).
+  - Only cleans `%LOCALAPPDATA%\Temp`, plus `C:\Windows\Temp` when the app runs as admin.
+  - Removes files neither created nor changed in the last N days (7 by default), then old empty folders.
+  - Files in use are skipped and links are never followed.
+  - Deletion is permanent (not the Recycle Bin), so there is a dry run that lists exactly what would go.
+  - Every deleted file is logged.
 - **Also:** a `.wslconfig` editor that backs up first, toast notifications and start at login.
 
 Logs are written to `%LOCALAPPDATA%\DockWarden\logs`.

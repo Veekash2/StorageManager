@@ -49,6 +49,7 @@ internal sealed class TrayContext : ApplicationContext
         Repair = new RepairService(ops, Wsl, docker, _log, AppPaths.DockerLocalDir, desktopExe);
         Shrink = new ShrinkService(ops, Wsl, docker, _log, desktopExe, ElevatedCompact.RunAsync);
         Policy = new PolicyRunner(docker, InputBuilder, Executor, _log);
+        TempCleanup = new DockWarden.Core.Storage.TempCleanupRunner(_log);
         Startup = new StartupRegistration(new RegistryRunKey(), Environment.ProcessPath ?? Application.ExecutablePath);
         if (startTimers && Startup.RepairPathIfMoved()) _log.Info("app", "Start-at-login entry updated to " + Startup.Command);
 
@@ -65,6 +66,7 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add("Repair Docker…", null, (_, _) => ShowRepair());
         menu.Items.Add("WSL limits (.wslconfig)…", null, (_, _) => ShowWslConfig());
         menu.Items.Add("Scheduled cleanup…", null, (_, _) => ShowPolicy());
+        menu.Items.Add("Scheduled temp cleanup…", null, (_, _) => ShowTempCleanup());
         menu.Items.Add("Settings…", null, (_, _) => ShowSettings());
         menu.Items.Add("Open logs folder", null, (_, _) => OpenLogs());
         menu.Items.Add(new ToolStripSeparator());
@@ -83,7 +85,7 @@ internal sealed class TrayContext : ApplicationContext
         _timer = new System.Windows.Forms.Timer { Interval = _settings.RefreshSeconds * 1000 };
         _timer.Tick += async (_, _) => await RefreshAsync();
         _policyTimer = new System.Windows.Forms.Timer { Interval = 60_000 };
-        _policyTimer.Tick += async (_, _) => await CheckPolicyAsync();
+        _policyTimer.Tick += async (_, _) => { await CheckPolicyAsync(); await CheckTempCleanupAsync(); };
         if (!startTimers) return;
         _timer.Start();
         _policyTimer.Start();
@@ -121,6 +123,40 @@ internal sealed class TrayContext : ApplicationContext
     public StartupRegistration Startup { get; }
 
     public void ShowPolicy() => ShowSingle(ref _policyForm, () => new PolicyForm(this));
+
+    public DockWarden.Core.Storage.TempCleanupRunner TempCleanup { get; }
+    private DockWarden.App.Storage.TempCleanupForm? _tempForm;
+    private bool _tempRunning;
+    public void ShowTempCleanup() => ShowSingle(ref _tempForm, () => new DockWarden.App.Storage.TempCleanupForm(this));
+
+    /// <summary>Runs the scheduled temp cleanup when due (independent of Docker; one run at a time).</summary>
+    private async Task CheckTempCleanupAsync()
+    {
+        var s = _settings.TempCleanup;
+        var now = DateTimeOffset.Now;
+        if (_tempRunning || !DockWarden.Core.Policy.PolicySchedule.IsDue(s, now)) return;
+        _tempRunning = true;
+        s.LastAttempt = now;
+        try
+        {
+            var roots = DockWarden.Core.Storage.TempCleaner.Roots(DockWarden.App.Storage.FastScan.IsElevated);
+            var r = await TempCleanup.RunAsync(s, roots, "SCHEDULE");
+            s.LastRun = now;
+            s.LastResult = r.Summary;
+            if (_settings.Notifications.PolicyResults && r.Deleted > 0)
+                Notify("Temp files cleaned", r.Summary, ToolTipIcon.Info, OpenLogs);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            s.LastResult = "failed: " + ex.Message;
+            _log.Problem("temp-cleanup", "Scheduled temp cleanup failed", ex.Message);
+        }
+        finally
+        {
+            SaveSettings();
+            _tempRunning = false;
+        }
+    }
 
     /// <summary>Shows a notification (Windows 10/11 render tray balloons as toasts). Click runs <paramref name="onClick"/>.</summary>
     public void Notify(string title, string text, ToolTipIcon icon, Action? onClick = null)
