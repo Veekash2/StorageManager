@@ -24,4 +24,9 @@
     <ProjectReference Include="..\DockWarden.Core\DockWarden.Core.csproj" />
   </ItemGroup>
 
+  <!-- The same exe named DockWardenSetup.exe runs the per-user installer. -->
+  <Target Name="CopySetupExe" AfterTargets="Publish">
+    <Copy SourceFiles="$(PublishDir)DockWarden.exe" DestinationFiles="$(PublishDir)DockWardenSetup.exe" />
+  </Target>
+
 </Project>

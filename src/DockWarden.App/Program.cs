@@ -147,6 +147,32 @@ internal static class Program
             return;
         }
 
+        // Installer: `DockWardenSetup.exe` (or `DockWarden.exe --install`); uninstall from Settings > Apps.
+        if (args is ["--install"] || (args.Length == 0 && DockWarden.Core.Install.InstallLayout.IsSetupName(Environment.ProcessPath)))
+        {
+            ApplicationConfiguration.Initialize();
+            Installer.Install(quiet: false);
+            return;
+        }
+        if (args is ["--install", "--quiet"])
+        {
+            ApplicationConfiguration.Initialize();
+            Installer.Install(quiet: true);
+            return;
+        }
+        if (args is ["--uninstall"])
+        {
+            ApplicationConfiguration.Initialize();
+            Installer.Uninstall();
+            return;
+        }
+        if (args is ["--install-snapshot", var installPng])
+        {
+            ApplicationConfiguration.Initialize();
+            Installer.Snapshot(installPng);
+            return;
+        }
+
         RunTray();
     }
 

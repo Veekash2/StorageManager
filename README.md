@@ -32,3 +32,15 @@ dotnet publish src\DockWarden.App -c Release -o publish
 ```
 
 Needs the .NET 10 SDK. The output is a single self-contained `publish\DockWarden.exe`.
+Publishing also writes `publish\DockWardenSetup.exe`, the installer.
+
+## Install
+
+Run `DockWardenSetup.exe`. It installs for the current user only, with no admin needed:
+
+- the app goes to `%LOCALAPPDATA%\Programs\DockWarden\DockWarden.exe`;
+- a **DockWarden** shortcut is added to the Start menu;
+- start at login is turned on (you can untick it in setup or switch it off later in Settings);
+- an entry is added under Settings › Apps, so you can uninstall it there.
+
+To update, run a newer `DockWardenSetup.exe`. It closes the running copy and replaces it, and keeps your settings and logs (`%LOCALAPPDATA%\DockWarden`). `DockWardenSetup.exe --install --quiet` installs with no windows. Uninstalling removes the app, the shortcut and the startup entry, but keeps your settings and logs.
