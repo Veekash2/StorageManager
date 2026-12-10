@@ -19,7 +19,8 @@ Windows tray app that monitors and controls Docker Desktop (WSL2) storage.
   - Files in use are skipped and links are never followed.
   - Deletion is permanent (not the Recycle Bin), so there is a dry run that lists exactly what would go.
   - Every deleted file is logged.
-- **Also:** a `.wslconfig` editor that backs up first, toast notifications and start at login.
+- **Also:** a `.wslconfig` editor that backs up first, and toast notifications.
+- **Start at login:** turned on the first time the app runs (a per-user Run entry, no admin needed). Turn it off in Settings and it stays off.
 
 Logs are written to `%LOCALAPPDATA%\DockWarden\logs`.
 

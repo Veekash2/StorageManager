@@ -52,6 +52,19 @@ internal sealed class TrayContext : ApplicationContext
         TempCleanup = new DockWarden.Core.Storage.TempCleanupRunner(_log);
         Startup = new StartupRegistration(new RegistryRunKey(), Environment.ProcessPath ?? Application.ExecutablePath);
         if (startTimers && Startup.RepairPathIfMoved()) _log.Info("app", "Start-at-login entry updated to " + Startup.Command);
+        if (startTimers && !_settings.StartAtLoginDefaultApplied)
+        {
+            try
+            {
+                if (Startup.EnableByDefaultOnce(false)) _log.Info("app", "Start at login enabled (first run default): " + Startup.Command);
+                _settings.StartAtLoginDefaultApplied = true;
+                _store.Save(_settings);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+            {
+                _log.Problem("app", "Could not turn on start at login", ex.Message);
+            }
+        }
 
         _statusItem = new ToolStripMenuItem("Checking…") { Enabled = false };
         var menu = new ContextMenuStrip { Renderer = new NeonMenuRenderer(), Font = Neon.Body(9.5f), ShowImageMargin = false };
@@ -307,8 +320,10 @@ internal sealed class TrayContext : ApplicationContext
         using var form = new SettingsForm(_settings.Clone(), Startup.IsEnabled);
         if (form.ShowDialog() != DialogResult.OK) return;
         var policy = _settings.Policy; // owned by the Scheduled cleanup window and the scheduler
+        var temp = _settings.TempCleanup; // owned by the temp cleanup window and the scheduler
         _settings = form.Result;
         _settings.Policy = policy;
+        _settings.TempCleanup = temp;
         try
         {
             if (form.StartAtLogin && !Startup.IsEnabled) { Startup.Enable(); _log.Info("app", "Start at login enabled: " + Startup.Command); }

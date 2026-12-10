@@ -24,6 +24,17 @@ public sealed class StartupRegistration(IRunKey key, string exePath)
         if (IsEnabled) key.Delete(ValueName);
     }
 
+    /// <summary>
+    /// First run: turn start at login on, once. Returns true when it was switched on now.
+    /// After that the user's choice in Settings stands, even if they turn it off.
+    /// </summary>
+    public bool EnableByDefaultOnce(bool alreadyApplied)
+    {
+        if (alreadyApplied || IsEnabled) return false;
+        Enable();
+        return true;
+    }
+
     /// <summary>If the exe was moved, point the existing entry at the new location. Returns true if it changed.</summary>
     public bool RepairPathIfMoved()
     {

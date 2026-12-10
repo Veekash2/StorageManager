@@ -42,6 +42,9 @@ public sealed class AppSettings
     /// <summary>Scheduled temp-file cleanup. Off by default.</summary>
     public Storage.TempCleanupSettings TempCleanup { get; set; } = new();
 
+    /// <summary>Set once start at login has been switched on by default (first run). The user's later choice is kept.</summary>
+    public bool StartAtLoginDefaultApplied { get; set; }
+
     /// <summary>Also surface error lines from Docker Desktop's own logs in the Problems tab.</summary>
     public bool ScanDockerDesktopLogs { get; set; } = true;
 

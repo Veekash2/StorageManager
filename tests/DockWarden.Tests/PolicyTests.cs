@@ -236,6 +236,19 @@ public class StartupRegistrationTests
     }
 
     [Fact]
+    public void First_run_turns_start_at_login_on_once_and_respects_a_later_off()
+    {
+        var key = new FakeRunKey();
+        var s = new StartupRegistration(key, @"C:pp\DockWarden.exe");
+        Assert.True(s.EnableByDefaultOnce(alreadyApplied: false));
+        Assert.True(s.IsEnabled);
+        s.Disable(); // user turns it off in Settings
+        Assert.False(s.EnableByDefaultOnce(alreadyApplied: true));
+        Assert.False(s.IsEnabled);
+        Assert.False(new AppSettings().StartAtLoginDefaultApplied);
+    }
+
+    [Fact]
     public void Moved_exe_updates_existing_entry_only()
     {
         var key = new FakeRunKey();
