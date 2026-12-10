@@ -80,6 +80,7 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add("WSL limits (.wslconfig)…", null, (_, _) => ShowWslConfig());
         menu.Items.Add("Scheduled cleanup…", null, (_, _) => ShowPolicy());
         menu.Items.Add("Scheduled temp cleanup…", null, (_, _) => ShowTempCleanup());
+        menu.Items.Add("Memory (what's using RAM)…", null, (_, _) => ShowMemory());
         menu.Items.Add("Settings…", null, (_, _) => ShowSettings());
         menu.Items.Add("Open logs folder", null, (_, _) => OpenLogs());
         menu.Items.Add(new ToolStripSeparator());
@@ -140,6 +141,9 @@ internal sealed class TrayContext : ApplicationContext
     public DockWarden.Core.Storage.TempCleanupRunner TempCleanup { get; }
     private DockWarden.App.Storage.TempCleanupForm? _tempForm;
     private bool _tempRunning;
+    private DockWarden.App.Memory.MemoryForm? _memoryForm;
+    public void ShowMemory() => ShowSingle(ref _memoryForm, () => new DockWarden.App.Memory.MemoryForm(this));
+
     public void ShowTempCleanup() => ShowSingle(ref _tempForm, () => new DockWarden.App.Storage.TempCleanupForm(this));
 
     /// <summary>Runs the scheduled temp cleanup when due (independent of Docker; one run at a time).</summary>

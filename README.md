@@ -19,6 +19,14 @@ Windows tray app that monitors and controls Docker Desktop (WSL2) storage.
   - Files in use are skipped and links are never followed.
   - Deletion is permanent (not the Recycle Bin), so there is a dry run that lists exactly what would go.
   - Every deleted file is logged.
+- **Memory:** a window showing what is using RAM, grouped by app (all Chrome processes as one row), with totals and the Docker/WSL VM. Open it from the tray menu "Memory (what's using RAM)…" or the storage explorer. Every action asks first and is logged:
+  - **Trim:** pushes an app's memory out of RAM. Nothing closes, and the memory comes back when the app needs it.
+  - **Close app:** asks the app to close, like clicking X.
+  - **End app:** force-ends it. You have to type END to confirm.
+  - **Clear cache:** empties Windows' standby (cached) memory. Needs one admin prompt.
+  - **Free WSL RAM:** drops the WSL VM's file cache. Docker and containers keep running.
+  - **WSL limits:** a link to the `.wslconfig` editor, so you can cap the VM's memory.
+  - **Never offered for close or end:** Windows processes, services, the WSL VM and DockWarden itself.
 - **Also:** a `.wslconfig` editor that backs up first, and toast notifications.
 - **Start at login:** turned on the first time the app runs (a per-user Run entry, no admin needed). Turn it off in Settings and it stays off.
 

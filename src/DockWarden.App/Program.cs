@@ -23,6 +23,28 @@ internal static class Program
             Environment.Exit(Storage.FastScan.RunHelper(mftDrive, mftOut));
         }
 
+        // Elevated helper: empties the standby (cached) memory list. Started from the Memory window with a UAC prompt.
+        if (args is ["--mem-purge-standby", var purgeErr])
+        {
+            Environment.Exit(Memory.MemoryOps.PurgeStandbyHelper(purgeErr));
+        }
+
+        // Diagnostic: `DockWarden.exe --memory-snapshot out.png` renders the Memory window (read-only: nothing is trimmed or closed).
+        if (args is ["--memory-snapshot", var memPng])
+        {
+            ApplicationConfiguration.Initialize();
+            using var ctx = new TrayContext(startTimers: false);
+            var form = new Memory.MemoryForm(ctx) { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000) };
+            form.Shown += async (_, _) =>
+            {
+                await Task.Delay(1500);
+                Save(form, memPng);
+                Application.Exit();
+            };
+            Application.Run(form);
+            return;
+        }
+
         // Diagnostic (run elevated): `DockWarden.exe --mft-inspect <file> out.txt` dumps that file's raw MFT record.
         if (args is ["--mft-inspect", var inspectFile, var inspectOut])
         {

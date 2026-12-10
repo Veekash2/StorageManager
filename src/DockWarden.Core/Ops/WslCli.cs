@@ -17,6 +17,13 @@ public sealed class WslCli(ICommandRunner runner)
         return r.Succeeded ? ParseDistroList(r.StdOut) : [];
     }
 
+    /// <summary>
+    /// Drops the WSL kernel's file cache (page cache only: "echo 1"). Nothing stops; Docker and containers keep running.
+    /// All distros share one kernel, so one call frees cache for the whole WSL VM; Windows gets the memory back as WSL reports it free.
+    /// </summary>
+    public Task<CommandResult> DropPageCacheAsync(string distro, CancellationToken ct = default) =>
+        runner.RunAsync(Exe, ["-d", distro, "-u", "root", "-e", "sh", "-c", "sync; echo 1 > /proc/sys/vm/drop_caches"], TimeSpan.FromSeconds(60), ct);
+
     public static IReadOnlyList<string> ParseDistroList(string stdout) =>
         stdout.Replace("\0", "")
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
